@@ -1,17 +1,17 @@
 ---
 name: llm-design
-description: "Summarize codebase state and send to external LLM for implementation design. Usage: /llm-design <feature requirements>"
+description: "Send codebase context and requirements to external LLM for implementation design. Usage: /llm-design <feature requirements>"
 user-invocable: true
 allowed-tools: ["Bash", "Read", "Write", "Glob", "Grep", "Agent"]
 ---
 
 ## LLM Workflow — Phase 1: Design
 
-Summarize the codebase and have the external LLM produce an implementation plan.
+Send codebase context and feature requirements to the external LLM for an implementation plan.
 
 ### Provider Setup
 
-**Before calling the external LLM**, read `.claude/llm-workflow/config.md` to determine the active provider and its CLI command pattern. Use that pattern for step 4.
+**Before calling the external LLM**, read `.claude/llm-workflow/config.md` to determine the active provider and its CLI command pattern.
 
 ### Input
 
@@ -21,13 +21,9 @@ The user's arguments after `/llm-design` are the **feature requirements**. If no
 
 1. **Create workspace**: `mkdir -p .claude/llm-workflow`
 
-2. **Summarize codebase**: Analyze the repository to produce a focused summary relevant to the requirements. Include:
-   - Relevant file paths, their roles, and key interfaces
-   - Current architecture patterns and conventions in play
-   - Data flows and relationships that matter
-   - Constraints from `CLAUDE.md`, schema rules, or design docs
-   
-   Write this summary to `.claude/llm-workflow/summary.md`.
+2. **Get codebase summary**:
+   - **If `.claude/llm-workflow/summary.md` exists**: Read it and tell the user you're using the existing summary. Mention they can regenerate it with `/llm-summarize` if needed.
+   - **If no summary exists (fallback)**: Auto-generate one focused on the requirements. Include relevant file paths, architecture patterns, data flows, and constraints. Write it to `.claude/llm-workflow/summary.md` and note to the user that it was auto-generated.
 
 3. **Construct the design prompt**: Write a combined context file to `.claude/llm-workflow/design_prompt.md` containing:
    - The codebase summary
@@ -49,4 +45,4 @@ The user's arguments after `/llm-design` are the **feature requirements**. If no
 ### Notes
 
 - If the CLI fails or times out, show the error and suggest the user check the CLI installation or run `/llm-config` to verify the provider.
-- The summary should be thorough but focused — don't dump the entire codebase, focus on what's relevant to the requirements.
+- For best results, run `/llm-summarize <focus>` first so you can review the context before it gets sent out.
