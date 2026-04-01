@@ -1,13 +1,19 @@
 ---
 name: llm-verify
-description: "After Claude implements a step, send the diff to Gemini for code review. Usage: /llm-verify [step number]"
+description: "After Claude implements a step, send the diff to external LLM for code review. Usage: /llm-verify [step number]"
 user-invocable: true
 allowed-tools: ["Bash", "Read", "Write", "Glob", "Grep"]
 ---
 
-## LLM Adversarial Workflow — Phase 5: Verify
+## LLM Workflow — Phase 5: Verify
 
-After Claude executes an implementation step, have Gemini review the actual code changes.
+After Claude executes an implementation step, have the external LLM review the actual code changes.
+
+### Provider Setup
+
+**Before calling the external LLM**, read `.claude/llm-workflow/config.md` to determine the active provider and its CLI command pattern.
+
+**Special case for Codex**: If the active provider is `codex`, prefer using `codex exec review` (its built-in review mode) instead of the generic exec pattern. Pipe the diff via stdin: `cat {diff_file} | codex exec review -o {output_file}`.
 
 ### Input
 
@@ -31,7 +37,7 @@ Changes must exist (staged or unstaged git diff). If no changes, tell the user t
    - The git diff
    - The step requirements (if available)
    - The original design from `design.md` (for broader context)
-   - Instructions for Gemini to:
+   - Instructions to:
      - Review the code changes for correctness, style, and completeness
      - Check if the implementation matches the step's requirements
      - Flag any bugs, security issues, or missing edge cases
@@ -40,19 +46,15 @@ Changes must exist (staged or unstaged git diff). If no changes, tell the user t
      - Tag each finding: `[BUG]`, `[STYLE]`, `[MISSING]`, `[DEVIATION]`, `[GOOD]`
      - Conclude with: PASS, PASS WITH NOTES, or NEEDS FIXES
 
-4. **Send to Gemini**:
-   ```bash
-   cat .claude/llm-workflow/verify_prompt.md | gemini -p "Respond to the code review request above. Be specific — reference file names and line numbers." -o text 2>&1 | tee .claude/llm-workflow/verify_step_N.md
-   ```
-   Use a 5-minute timeout. Replace `N` with the step number (or `latest` if no step specified).
+4. **Send to external LLM**: Use the active provider's command pattern from config. Prompt file is `.claude/llm-workflow/verify_prompt.md`, output goes to `.claude/llm-workflow/verify_step_N.md` (replace N with step number or `latest`). Use a 5-minute timeout.
 
-5. **Present results**: Display Gemini's review. If there are `[BUG]` or `[NEEDS FIXES]` items, offer to fix them immediately.
+5. **Present results**: Display the review. If there are `[BUG]` or `[NEEDS FIXES]` items, offer to fix them immediately.
 
 6. **Next step**:
    - If PASS: "Step verified. Move to the next step or commit."
-   - If NEEDS FIXES: "I can fix these issues now — want me to address Gemini's feedback?"
+   - If NEEDS FIXES: "I can fix these issues now — want me to address the feedback?"
 
 ### Notes
 
-- The diff may be large. If it exceeds ~50KB, summarize the changes and send the summary + key files instead of the raw diff.
+- If the diff exceeds ~50KB, summarize the changes and send the summary + key files instead of the raw diff.
 - Verification results are saved per-step for audit trail.

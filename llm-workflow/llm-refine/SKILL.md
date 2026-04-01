@@ -1,13 +1,17 @@
 ---
 name: llm-refine
-description: "Filter review feedback and have Gemini refine the design. Usage: /llm-refine <keep 1,3,5 | all | none>"
+description: "Filter review feedback and have external LLM refine the design. Usage: /llm-refine <keep 1,3,5 | all | none>"
 user-invocable: true
-allowed-tools: ["Bash", "Read", "Write"]
+allowed-tools: ["Bash", "Read", "Write", "Edit"]
 ---
 
-## LLM Adversarial Workflow — Phase 3: Refine
+## LLM Workflow — Phase 3: Refine
 
-Take the user's filtered review feedback and have Gemini refine the design.
+Take the user's filtered review feedback and have the external LLM refine the design.
+
+### Provider Setup
+
+**Before calling the external LLM**, read `.claude/llm-workflow/config.md` to determine the active provider and its CLI command pattern.
 
 ### Input
 
@@ -28,7 +32,7 @@ If any are missing, tell the user which phase to run first.
 
 ### Workflow
 
-1. **Check iteration count**: Read `.claude/llm-workflow/iteration.txt`. If the count is >= 2, warn the user: "You've already refined twice. The professor's advice: don't overdo this loop — diminishing returns after 2 iterations. Proceed anyway? (y/n)". If they say no, suggest `/llm-breakdown`.
+1. **Check iteration count**: Read `.claude/llm-workflow/iteration.txt`. If the count is >= 2, warn the user: "You've already refined twice. Diminishing returns after 2 iterations. Proceed anyway? (y/n)". If they say no, suggest `/llm-breakdown`.
 
 2. **If `none`**: Skip refinement, tell the user the current design stands, suggest `/llm-breakdown`.
 
@@ -38,22 +42,18 @@ If any are missing, tell the user which phase to run first.
    - The current design from `design.md`
    - The filtered review feedback
    - Any user notes
-   - Instructions for Gemini to:
+   - Instructions to:
      - Address each selected review point
      - Produce an updated, complete design (not a diff)
      - Note what was changed and why
      - Preserve parts of the design that weren't criticized
 
-5. **Send to Gemini**:
-   ```bash
-   cat .claude/llm-workflow/refine_prompt.md | gemini -p "Respond to the refinement request above. Produce the complete updated design." -o text 2>&1 | tee .claude/llm-workflow/design.md
-   ```
-   Use a 5-minute timeout. This **overwrites** the previous design.
+5. **Send to external LLM**: Use the active provider's command pattern from config. Prompt file is `.claude/llm-workflow/refine_prompt.md`, output goes to `.claude/llm-workflow/design.md` (overwrites previous). Use a 5-minute timeout.
 
 6. **Increment iteration**: Update `.claude/llm-workflow/iteration.txt`.
 
 7. **Present results**: Show the refined design and highlight what changed.
 
 8. **Next step**: Based on iteration count:
-   - If < 2: "Run `/llm-review` for another review round, or `/llm-breakdown` to proceed to implementation steps."
+   - If < 2: "Run `/llm-review` for another review round, or `/llm-breakdown` to proceed."
    - If >= 2: "Design has been refined twice. Recommend proceeding with `/llm-breakdown`."
